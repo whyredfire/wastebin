@@ -26,6 +26,8 @@
   confirmation, which are reachable without the password.
 - Refuse a burn-after-reading paste on `/raw` and `/dl` instead of destroying
   it on a plain GET that any link preview, prefetch or embedded image can send.
+- Replace control characters in titles listed by `wastebin-ctl`, which let a
+  paste send escape sequences to the operator's terminal.
 - Reject off-origin and scheme-relative `Referer` values when redirecting back
   after a theme change, closing an open-redirect bypass via `//`-prefixed paths.
 - Unlink Unix domain socket after shutdown.
