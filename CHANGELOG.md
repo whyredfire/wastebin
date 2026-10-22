@@ -15,6 +15,9 @@
   longer confirm a burn on the reader's behalf or carry a paste's password.
 - Refuse to render Markdown whose markup nests deeper than 256 levels, which
   cost the sanitizer minutes of CPU per request.
+- Keep a claimed `?owner=` uid out of the visitor's primary identity, and accept
+  the handoff only on GET, so following someone's link cannot file the visitor's
+  later pastes under that person or replace the visitor's cookie.
 - Reject off-origin and scheme-relative `Referer` values when redirecting back
   after a theme change, closing an open-redirect bypass via `//`-prefixed paths.
 - Unlink Unix domain socket after shutdown.
