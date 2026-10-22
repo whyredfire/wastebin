@@ -9,6 +9,8 @@
   encrypted earlier keep opening with `WASTEBIN_PASSWORD_SALT`.
 - Reject a form submission whose expiration is not a number instead of keeping
   that paste forever.
+- Only turn Markdown link targets with an `http`, `https` or `mailto` scheme,
+  or a relative one, into anchors in the source view.
 - Reject off-origin and scheme-relative `Referer` values when redirecting back
   after a theme change, closing an open-redirect bypass via `//`-prefixed paths.
 - Unlink Unix domain socket after shutdown.
