@@ -2694,6 +2694,7 @@ version = "3.9.0"
 dependencies = [
  "ammonia",
  "betlang",
+ "html5ever",
  "pulldown-cmark",
  "syntect",
  "thiserror",

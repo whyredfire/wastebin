@@ -13,6 +13,8 @@
   or a relative one, into anchors in the source view.
 - Ignore `password` and `confirm_burn` in the query string, so a link can no
   longer confirm a burn on the reader's behalf or carry a paste's password.
+- Refuse to render Markdown whose markup nests deeper than 256 levels, which
+  cost the sanitizer minutes of CPU per request.
 - Reject off-origin and scheme-relative `Referer` values when redirecting back
   after a theme change, closing an open-redirect bypass via `//`-prefixed paths.
 - Unlink Unix domain socket after shutdown.
