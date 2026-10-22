@@ -24,6 +24,8 @@
   filename, which let a title disguise the file's real extension.
 - Do not show an encrypted paste's title on the QR page or the burn
   confirmation, which are reachable without the password.
+- Refuse a burn-after-reading paste on `/raw` and `/dl` instead of destroying
+  it on a plain GET that any link preview, prefetch or embedded image can send.
 - Reject off-origin and scheme-relative `Referer` values when redirecting back
   after a theme change, closing an open-redirect bypass via `//`-prefixed paths.
 - Unlink Unix domain socket after shutdown.
