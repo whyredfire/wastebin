@@ -22,6 +22,8 @@
   the database file, and create a new database file with mode 0600.
 - Replace control and bidirectional formatting characters in a download's
   filename, which let a title disguise the file's real extension.
+- Do not show an encrypted paste's title on the QR page or the burn
+  confirmation, which are reachable without the password.
 - Reject off-origin and scheme-relative `Referer` values when redirecting back
   after a theme change, closing an open-redirect bypass via `//`-prefixed paths.
 - Unlink Unix domain socket after shutdown.
