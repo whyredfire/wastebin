@@ -7,6 +7,7 @@ publish = false
 
 [dependencies]
 ammonia = "4"
+betlang = "0.1.1"
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
 syntect = { workspace = true }
 thiserror = { workspace = true }

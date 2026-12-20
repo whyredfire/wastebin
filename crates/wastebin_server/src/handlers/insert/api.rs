@@ -5,6 +5,7 @@ use axum::extract::State;
 use axum_extra::extract::cookie::Key;
 use serde::{Deserialize, Serialize};
 
+use crate::Highlighter;
 use crate::cache::valid_extension;
 use crate::errors::{Error, JsonErrorResponse};
 use crate::handlers::extract::{sign_owner_token, verify_owner_token};
@@ -53,7 +54,8 @@ impl From<Entry> for write::Entry {
 pub async fn post(
     State(db): State<Database>,
     State(key): State<Key>,
-    Json(entry): Json<Entry>,
+    State(highlighter): State<Highlighter>,
+    Json(mut entry): Json<Entry>,
 ) -> Result<Json<RedirectResponse>, JsonErrorResponse> {
     if let Some(extension) = &entry.extension
         && !valid_extension(extension)
@@ -73,6 +75,10 @@ pub async fn post(
         Some(uid) => uid,
         None => db.next_uid().await.map_err(Error::Database)?,
     };
+
+    if entry.extension.as_deref().is_none_or(str::is_empty) {
+        entry.extension = super::detect_extension(highlighter, entry.text.clone()).await;
+    }
 
     let mut entry: write::Entry = entry.into();
     entry.uid = Some(uid);
@@ -118,6 +124,28 @@ mod tests {
         let res = client.get(&format!("/raw{}", payload.path)).send().await?;
         assert_eq!(res.status(), StatusCode::OK);
         assert_eq!(res.text().await?, "FooBarBaz");
+
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn insert_detects_extension() -> Result<(), Box<dyn std::error::Error>> {
+        let client = Client::new(StoreCookies(false)).await;
+
+        let detect = async |text: &str, extension: Option<&str>| {
+            let entry = super::Entry {
+                text: text.to_string(),
+                extension: extension.map(String::from),
+                ..Default::default()
+            };
+            let res = client.post_json().json(&entry).send().await?;
+            Ok::<_, reqwest::Error>(res.json::<super::RedirectResponse>().await?.path)
+        };
+
+        let rust = "fn main() {\n    let v: Vec<u8> = Vec::new();\n    println!(\"{v:?}\");\n}\n";
+        assert!(detect(rust, None).await?.ends_with(".rs"));
+        // An explicit choice, plain text included, is never overridden.
+        assert!(detect(rust, Some("txt")).await?.ends_with(".txt"));
 
         Ok(())
     }

@@ -21,6 +21,12 @@ pub enum Error {
 
 const HIGHLIGHT_LINE_LENGTH_CUTOFF: usize = 2048;
 
+/// Minimum betlang probability to accept a content-based language guess.
+const DETECT_MIN_PROBABILITY: f32 = 0.6;
+
+/// Longest first line looked at for shebangs, modelines and the like.
+const FIRST_LINE_MAX_CHARS: usize = 1024;
+
 #[derive(Clone)]
 pub struct Html(String);
 
@@ -191,6 +197,40 @@ fn line_tokens_to_classed_spans_md(
 }
 
 impl Highlighter {
+    /// Guess the extension of `text` when the user did not pick one: first from its first line
+    /// (shebang, `<?xml`, modelines, ...), then from its content.
+    #[must_use]
+    pub fn detect_extension(&self, text: &str) -> Option<String> {
+        // syntect matches its first-line regexes against all it is given, so hand it a bounded
+        // first line rather than the whole paste.
+        let first_line = text.lines().next().unwrap_or_default();
+        let first_line = first_line
+            .char_indices()
+            .nth(FIRST_LINE_MAX_CHARS)
+            .map_or(first_line, |(end, _)| &first_line[..end]);
+
+        let syntax = self
+            .syntax_set
+            .find_syntax_by_first_line(first_line)
+            .or_else(|| {
+                let (probability, language) = betlang::detect(text).top_languages().next()?;
+                // Below this the model is guessing, e.g. on prose, so leave it as plain text.
+                if probability < DETECT_MIN_PROBABILITY {
+                    return None;
+                }
+                self.syntax_set.find_syntax_by_token(match language.slug() {
+                    // Slugs that are neither an extension nor a syntax name. PowerShell, COBOL and
+                    // VBA have no syntax and stay plain text.
+                    "batch" => "bat",
+                    "shell" => "sh",
+                    "objectivec" => "Objective-C",
+                    slug => slug,
+                })
+            })?;
+
+        syntax.file_extensions.first().cloned()
+    }
+
     /// Highlight `text` with the given file extension which is used to
     /// determine the right syntax. If not given or does not exist, plain text will be generated.
     pub fn highlight(&self, text: String, ext: Option<String>) -> Result<Html, Error> {
@@ -347,6 +387,36 @@ mod tests {
         assert!(html.into_inner().contains("<span class=\"markup underline link markdown\"><a href=\"https://github.com/matze/wastebin\">https://github.com/matze/wastebin</a></span>"));
 
         Ok(())
+    }
+
+    #[test]
+    fn detect_extension() {
+        let highlighter = Highlighter::default();
+        let detect = |text: &str| highlighter.detect_extension(text);
+
+        assert_eq!(
+            detect("#!/usr/bin/env python3\nprint(1)\n").as_deref(),
+            Some("py")
+        );
+        assert_eq!(
+            detect("fn main() {\n    let v: Vec<u8> = Vec::new();\n    println!(\"{v:?}\");\n}\n")
+                .as_deref(),
+            Some("rs")
+        );
+        assert_eq!(
+            detect(
+                "{\n  \"name\": \"wastebin\",\n  \"version\": 3,\n  \"tags\": [\"a\", \"b\"]\n}\n"
+            )
+            .as_deref(),
+            Some("json")
+        );
+        assert_eq!(detect(""), None);
+        assert_eq!(
+            detect(
+                "Hi all, the meeting moved to Thursday afternoon. Please bring the quarterly numbers and your notes from last week.\n"
+            ),
+            None
+        );
     }
 
     /// Per-row HTML must be self-balanced: every `</span>` should have a matching `<span>`

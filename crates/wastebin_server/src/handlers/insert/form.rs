@@ -5,12 +5,12 @@ use axum::response::{IntoResponse, Redirect};
 use axum_extra::extract::cookie::SignedCookieJar;
 use serde::{Deserialize, Serialize};
 
-use crate::Page;
 use crate::cache::valid_extension;
 use crate::handlers::extract::{Theme, Uids};
 use crate::handlers::html::make_error;
 use crate::handlers::uid_cookie;
 use crate::i18n::Lang;
+use crate::{Highlighter, Page};
 use wastebin_core::db::{Database, write};
 use wastebin_core::id;
 
@@ -46,16 +46,18 @@ impl From<Entry> for write::Entry {
     }
 }
 
+#[expect(clippy::too_many_arguments)]
 pub async fn post<E: std::fmt::Debug>(
     State(page): State<Page>,
     State(db): State<Database>,
+    State(highlighter): State<Highlighter>,
     jar: SignedCookieJar,
     uids: Option<Uids>,
     theme: Option<Theme>,
     lang: Lang,
     entry: Result<Form<Entry>, E>,
 ) -> Result<(SignedCookieJar, Redirect), impl IntoResponse> {
-    let Ok(Form(entry)) = entry else {
+    let Ok(Form(mut entry)) = entry else {
         return Err(make_error(crate::Error::MalformedForm, page, theme, lang));
     };
 
@@ -68,6 +70,10 @@ pub async fn post<E: std::fmt::Debug>(
             theme,
             lang,
         ));
+    }
+
+    if entry.extension.as_deref().is_none_or(str::is_empty) {
+        entry.extension = super::detect_extension(highlighter, entry.text.clone()).await;
     }
 
     let mut entry: write::Entry = entry.into();
